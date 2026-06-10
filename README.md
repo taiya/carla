@@ -12,6 +12,8 @@ See [README_original.md](README_original.md) for the original upstream README.
 - **`Makefile`** — added `make docker` and `make video.*` targets (see below)
 - **`sensor.camera.rgb`** — new `enable_vignette` blueprint attribute (bool, default `true`);
   independent of `enable_postprocess_effects`; requires the patched build
+- **No-vehicle rendering** — exposes a render-only hide API for actors and follow-camera
+  video targets with vehicles visible or hidden
 - **`PythonAPI/examples/hello_video.py`** — new demo script for frame capture
 
 ### Epic credentials
@@ -35,7 +37,9 @@ Output goes to `/workspace/output/carla/` by default (override with `OUTPUT_DIR=
 | `make video.default` | All post-processing on |
 | `make video.no-postprocess` | Post-processing disabled |
 | `make video.no-vignette` | Post-processing on, vignette off (requires patched build) |
-| `make videos` | All three above in sequence |
+| `make video.with_vehicles` | Follow camera with vehicle visible |
+| `make video.without_vehicles` | Follow camera with vehicle hidden via `set_render_hidden` |
+| `make videos` | All video captures above in sequence |
 
 All targets use `carla-monolith:main` by default. Override with `DOCKER_IMAGE=...`.
 
@@ -56,3 +60,9 @@ camera_bp.set_attribute('enable_vignette', 'false')  # disable vignette independ
 
 This is independent of `enable_postprocess_effects`. The attribute is absent on stock 0.9.16;
 use `camera_bp.has_attribute('enable_vignette')` to detect the patched build at runtime.
+
+### No-vehicle rendering
+
+The patched build adds `actor.set_render_hidden(hidden)` and
+`carla.command.SetRenderHidden`. They hide actors from rendering only; physics, collisions,
+transforms, and replay identity stay unchanged.
