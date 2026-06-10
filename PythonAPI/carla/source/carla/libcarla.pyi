@@ -3145,6 +3145,46 @@ class SemanticLidarMeasurement(SensorData):
     def __str__(self) -> str: ...
     # endregion
 
+class CameraPostprocessSettings:
+    """Runtime postprocess settings for RGB camera sensors."""
+
+    enable_postprocess_effects: bool
+    enable_vignette: bool
+    target_gamma: float
+    exposure_mode: str
+    exposure_compensation: float
+    shutter_speed: float
+    iso: float
+    fstop: float
+    min_fstop: float
+    blade_count: int
+    exposure_min_bright: float
+    exposure_max_bright: float
+    exposure_speed_up: float
+    exposure_speed_down: float
+    calibration_constant: float
+    histogram_log_min: float
+    histogram_log_max: float
+    focal_distance: float
+    blur_amount: float
+    blur_radius: float
+    motion_blur_intensity: float
+    motion_blur_max_distortion: float
+    motion_blur_min_object_screen_size: float
+    slope: float
+    toe: float
+    shoulder: float
+    black_clip: float
+    white_clip: float
+    temp: float
+    tint: float
+    chromatic_aberration_intensity: float
+    chromatic_aberration_offset: float
+    bloom_method: int
+    bloom_intensity: float
+    bloom_threshold: float
+    lens_flare_intensity: float
+
 class Sensor(Actor):
     """Sensors compound a specific family of actors quite diverse and unique. They are normally spawned as attachment/sons of a vehicle (take a look at `carla.World` to learn about actor spawning). Sensors are thoroughly designed to retrieve different types of data that they are listening to. The data they receive is shaped as different subclasses inherited from `carla.SensorData` (depending on the sensor).
 
@@ -3207,6 +3247,17 @@ class Sensor(Actor):
             `gbuffer_id (GBufferTextureID)`: The ID of the target Unreal Engine GBuffer texture.\n
             `callback (Callable[[SensorData], Any])`: The called function with one argument containing the received GBuffer texture.
         """
+
+    def get_camera_postprocess_settings(self) -> CameraPostprocessSettings:
+        """Returns runtime postprocess settings for RGB camera sensors."""
+
+    def set_camera_postprocess_settings(
+        self, settings: CameraPostprocessSettings
+    ) -> None:
+        """Applies runtime postprocess settings to RGB camera sensors."""
+
+    def copy_camera_postprocess_settings_to(self, target_sensor: Sensor) -> None:
+        """Copies runtime postprocess settings from this RGB camera to another."""
 
     def stop(self):
         """Commands the sensor to stop listening for data."""

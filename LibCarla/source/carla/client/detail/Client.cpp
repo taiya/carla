@@ -503,6 +503,22 @@ namespace detail {
     _pimpl->CallAndWait<void>("set_actor_render_hidden", actor, hidden);
   }
 
+  rpc::CameraPostprocessSettings Client::GetCameraPostprocessSettings(rpc::ActorId actor) {
+    return _pimpl->CallAndWait<rpc::CameraPostprocessSettings>("get_camera_postprocess_settings", actor);
+  }
+
+  void Client::SetCameraPostprocessSettings(
+      rpc::ActorId actor,
+      const rpc::CameraPostprocessSettings &settings) {
+    _pimpl->CallAndWait<void>("set_camera_postprocess_settings", actor, settings);
+  }
+
+  void Client::CopyCameraPostprocessSettings(
+      rpc::ActorId source_actor,
+      rpc::ActorId target_actor) {
+    _pimpl->CallAndWait<void>("copy_camera_postprocess_settings", source_actor, target_actor);
+  }
+
   void Client::SetActorAutopilot(rpc::ActorId vehicle, const bool enabled) {
     _pimpl->AsyncCall("set_actor_autopilot", vehicle, enabled);
   }

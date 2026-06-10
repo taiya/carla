@@ -65,6 +65,34 @@ namespace client {
     GetEpisode().Lock()->Send(*this,message);
   }
 
+  rpc::CameraPostprocessSettings ServerSideSensor::GetCameraPostprocessSettings() {
+    if (GetActorDescription().description.id != "sensor.camera.rgb")
+    {
+      log_warning("Camera postprocess methods are not supported on non-RGB sensors (sensor.camera.rgb).");
+    }
+    return GetEpisode().Lock()->GetCameraPostprocessSettings(*this);
+  }
+
+  void ServerSideSensor::SetCameraPostprocessSettings(
+      const rpc::CameraPostprocessSettings &settings) {
+    if (GetActorDescription().description.id != "sensor.camera.rgb")
+    {
+      log_warning("Camera postprocess methods are not supported on non-RGB sensors (sensor.camera.rgb).");
+      return;
+    }
+    GetEpisode().Lock()->SetCameraPostprocessSettings(*this, settings);
+  }
+
+  void ServerSideSensor::CopyCameraPostprocessSettingsTo(ServerSideSensor &target_sensor) {
+    if (GetActorDescription().description.id != "sensor.camera.rgb" ||
+        target_sensor.GetActorDescription().description.id != "sensor.camera.rgb")
+    {
+      log_warning("Camera postprocess methods are not supported on non-RGB sensors (sensor.camera.rgb).");
+      return;
+    }
+    GetEpisode().Lock()->CopyCameraPostprocessSettings(*this, target_sensor);
+  }
+
   void ServerSideSensor::EnableGBuffers(bool bEnabled) {
     GetEpisode().Lock()->EnableGBuffers(*this, bEnabled);
   }
@@ -131,4 +159,3 @@ namespace client {
 
 } // namespace client
 } // namespace carla
-

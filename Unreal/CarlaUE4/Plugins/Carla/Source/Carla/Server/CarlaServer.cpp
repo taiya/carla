@@ -23,6 +23,7 @@
 #include "Carla/Util/RayTracer.h"
 #include "Carla/Vehicle/CarlaWheeledVehicle.h"
 #include "Carla/Sensor/CustomV2XSensor.h"
+#include "Carla/Sensor/SceneCaptureSensor.h"
 #include "Carla/Walker/WalkerController.h"
 #include "Carla/Walker/WalkerBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -47,6 +48,7 @@
 #include <carla/rpc/ActorDescription.h>
 #include <carla/rpc/BoneTransformDataIn.h>
 #include <carla/rpc/BoundingBox.h>
+#include <carla/rpc/CameraPostprocessSettings.h>
 #include <carla/rpc/Command.h>
 #include <carla/rpc/CommandResponse.h>
 #include <carla/rpc/DebugShape.h>
@@ -2058,6 +2060,89 @@ BIND_SYNC(is_sensor_enabled_for_ros) << [this](carla::streaming::detail::stream_
           Response,
           " Actor Id: " + FString::FromInt(ActorId));
     }
+    return R<void>::Success();
+  };
+
+  BIND_SYNC(get_camera_postprocess_settings) << [this](
+      cr::ActorId ActorId) -> R<cr::CameraPostprocessSettings>
+  {
+    REQUIRE_CARLA_EPISODE();
+    FCarlaActor* CarlaActor = Episode->FindCarlaActor(ActorId);
+    if (!CarlaActor)
+    {
+      return RespondError(
+          "get_camera_postprocess_settings",
+          ECarlaServerResponse::ActorNotFound,
+          " Actor Id: " + FString::FromInt(ActorId));
+    }
+    ASceneCaptureSensor* Camera = Cast<ASceneCaptureSensor>(CarlaActor->GetActor());
+    if (!Camera)
+    {
+      return RespondError(
+          "get_camera_postprocess_settings",
+          ECarlaServerResponse::ActorTypeMismatch,
+          " Actor Id: " + FString::FromInt(ActorId));
+    }
+    return Camera->GetCameraPostprocessSettings();
+  };
+
+  BIND_SYNC(set_camera_postprocess_settings) << [this](
+      cr::ActorId ActorId,
+      const cr::CameraPostprocessSettings &Settings) -> R<void>
+  {
+    REQUIRE_CARLA_EPISODE();
+    FCarlaActor* CarlaActor = Episode->FindCarlaActor(ActorId);
+    if (!CarlaActor)
+    {
+      return RespondError(
+          "set_camera_postprocess_settings",
+          ECarlaServerResponse::ActorNotFound,
+          " Actor Id: " + FString::FromInt(ActorId));
+    }
+    ASceneCaptureSensor* Camera = Cast<ASceneCaptureSensor>(CarlaActor->GetActor());
+    if (!Camera)
+    {
+      return RespondError(
+          "set_camera_postprocess_settings",
+          ECarlaServerResponse::ActorTypeMismatch,
+          " Actor Id: " + FString::FromInt(ActorId));
+    }
+    Camera->ApplyCameraPostprocessSettings(Settings);
+    return R<void>::Success();
+  };
+
+  BIND_SYNC(copy_camera_postprocess_settings) << [this](
+      cr::ActorId SourceActorId,
+      cr::ActorId TargetActorId) -> R<void>
+  {
+    REQUIRE_CARLA_EPISODE();
+    FCarlaActor* SourceCarlaActor = Episode->FindCarlaActor(SourceActorId);
+    if (!SourceCarlaActor)
+    {
+      return RespondError(
+          "copy_camera_postprocess_settings",
+          ECarlaServerResponse::ActorNotFound,
+          " Source Actor Id: " + FString::FromInt(SourceActorId));
+    }
+    FCarlaActor* TargetCarlaActor = Episode->FindCarlaActor(TargetActorId);
+    if (!TargetCarlaActor)
+    {
+      return RespondError(
+          "copy_camera_postprocess_settings",
+          ECarlaServerResponse::ActorNotFound,
+          " Target Actor Id: " + FString::FromInt(TargetActorId));
+    }
+    ASceneCaptureSensor* SourceCamera = Cast<ASceneCaptureSensor>(SourceCarlaActor->GetActor());
+    ASceneCaptureSensor* TargetCamera = Cast<ASceneCaptureSensor>(TargetCarlaActor->GetActor());
+    if (!SourceCamera || !TargetCamera)
+    {
+      return RespondError(
+          "copy_camera_postprocess_settings",
+          ECarlaServerResponse::ActorTypeMismatch,
+          " Source Actor Id: " + FString::FromInt(SourceActorId) +
+          " Target Actor Id: " + FString::FromInt(TargetActorId));
+    }
+    TargetCamera->CopyCameraPostprocessSettingsFrom(*SourceCamera);
     return R<void>::Success();
   };
 

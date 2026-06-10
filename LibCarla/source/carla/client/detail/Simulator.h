@@ -532,6 +532,20 @@ namespace detail {
       _client.SetActorRenderHidden(actor.GetId(), hidden);
     }
 
+    rpc::CameraPostprocessSettings GetCameraPostprocessSettings(Actor &actor) {
+      return _client.GetCameraPostprocessSettings(actor.GetId());
+    }
+
+    void SetCameraPostprocessSettings(
+        Actor &actor,
+        const rpc::CameraPostprocessSettings &settings) {
+      _client.SetCameraPostprocessSettings(actor.GetId(), settings);
+    }
+
+    void CopyCameraPostprocessSettings(Actor &source_actor, Actor &target_actor) {
+      _client.CopyCameraPostprocessSettings(source_actor.GetId(), target_actor.GetId());
+    }
+
     /// @}
     // =========================================================================
     /// @name Operations with vehicles
