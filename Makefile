@@ -63,6 +63,51 @@ docker:
 		-t $(CARLA_RUNTIME_IMAGE) \
 		Util/Docker
 
+# --- fast local iteration path.
+# Uses the UE4 image as a build container and bind-mounts this checkout, so
+# uncommitted local edits are included. This avoids rebuilding/exporting the
+# ~233 GB monolith image for every edit-test loop.
+LOCAL_RUNTIME_IMAGE ?= carla:0.9.16-novehicle-local
+LOCAL_RUNTIME_REMOTE_IMAGE ?= $(AZURE_CONTAINER_REGISTRY)/library/carlasim/carla:0.9.16-novehicle-local
+LOCAL_DIST_DIR ?= $(shell ls Dist 2>/dev/null | grep -v .tar.gz | head -1)
+LOCAL_TOOLCHAIN_IMAGE ?= carla-ue4:novehicle
+LOCAL_DOCKER_USER_ARGS ?=
+LOCAL_DOCKER_GPU_ARGS ?= --gpus all
+LOCAL_SKIP_UPDATE ?= 0
+
+docker.dev.shell:
+	docker run --rm -it $(LOCAL_DOCKER_GPU_ARGS) --net=host \
+		$(LOCAL_DOCKER_USER_ARGS) \
+		-v $(CURDIR):/workspaces/carla \
+		-w /workspaces/carla \
+		$(LOCAL_TOOLCHAIN_IMAGE) bash
+
+docker.package.local:
+	docker run --rm $(LOCAL_DOCKER_GPU_ARGS) --net=host \
+		$(LOCAL_DOCKER_USER_ARGS) \
+		-v $(CURDIR):/workspaces/carla \
+		-w /workspaces/carla \
+		$(LOCAL_TOOLCHAIN_IMAGE) bash -lc '\
+			if [ "$(LOCAL_SKIP_UPDATE)" != "1" ]; then ./Update.sh; fi && \
+			make PythonAPI && \
+			make CarlaUE4Editor && \
+			make package'
+
+docker.local:
+	@test -n "$(LOCAL_DIST_DIR)" || (echo "ERROR: no local Dist package found; run make docker.package.local first"; exit 1)
+	docker build --progress=plain \
+		--build-arg DIST_DIR=$(LOCAL_DIST_DIR) \
+		-f Util/Docker/RuntimeLocal.Dockerfile \
+		-t $(LOCAL_RUNTIME_IMAGE) \
+		.
+
+docker.local.push:
+	@test -n "$(AZURE_CONTAINER_REGISTRY)" || (echo "ERROR: AZURE_CONTAINER_REGISTRY is not set"; exit 1)
+	az acr login --name $(AZURE_CONTAINER_REGISTRY)
+	docker tag $(LOCAL_RUNTIME_IMAGE) $(LOCAL_RUNTIME_REMOTE_IMAGE)
+	docker push $(LOCAL_RUNTIME_REMOTE_IMAGE)
+	@echo "Pushed: $(LOCAL_RUNTIME_REMOTE_IMAGE)"
+
 # Push the runtime image to the registry specified by AZURE_CONTAINER_REGISTRY env var.
 # Requires: export AZURE_CONTAINER_REGISTRY=<registry-host>  (set in ~/.bashrc)
 docker.push:

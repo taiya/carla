@@ -14,6 +14,7 @@
 #include "JsonSerializer.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Runtime/Engine/Classes/Kismet/GameplayStatics.h"
+#include "Engine/Blueprint.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/StaticMeshActor.h"
 #include "Carla/OpenDrive/OpenDrive.h"
@@ -32,10 +33,16 @@ ULoadAssetMaterialsCommandlet::ULoadAssetMaterialsCommandlet()
 
 #if WITH_EDITORONLY_DATA
 
-  static ConstructorHelpers::FObjectFinder<UBlueprint> RoadPainterBlueprint(TEXT(
+  UBlueprint* RoadPainterBlueprint = LoadObject<UBlueprint>(nullptr, TEXT(
     "Blueprint'/Game/Carla/Blueprints/LevelDesign/RoadPainterPreset.RoadPainterPreset'"));
-
-  RoadPainterSubclass = (UClass*)RoadPainterBlueprint.Object->GeneratedClass;
+  if (RoadPainterBlueprint != nullptr)
+  {
+    RoadPainterSubclass = RoadPainterBlueprint->GeneratedClass;
+  }
+  else
+  {
+    UE_LOG(LogTemp, Warning, TEXT("RoadPainterPreset blueprint not found; continuing without RoadPainterSubclass."));
+  }
 
   // Dirt
   DecalNamesMap.Add("dirt1", "MaterialInstanceConstant'/Game/Carla/Static/Decals/Road/RoadDirt/DI_RoadDirt_01.DI_RoadDirt_01'");

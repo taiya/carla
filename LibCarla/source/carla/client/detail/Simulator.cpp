@@ -409,6 +409,9 @@ EpisodeProxy Simulator::GetCurrentEpisode() {
         sensor.GetActorDescription().GetStreamToken(),
         [cb=std::move(callback), ep=WeakEpisodeProxy{shared_from_this()}](auto buffer) {
           auto data = sensor::Deserializer::Deserialize(std::move(buffer));
+          if (!data) {
+            return;  // sensor_type out of range – drop silently
+          }
           data->_episode = ep.TryLock();
           cb(std::move(data));
         });
@@ -438,6 +441,9 @@ EpisodeProxy Simulator::GetCurrentEpisode() {
     _client.SubscribeToGBuffer(actor.GetId(), gbuffer_id,
         [cb=std::move(callback), ep=WeakEpisodeProxy{shared_from_this()}](auto buffer) {
           auto data = sensor::Deserializer::Deserialize(std::move(buffer));
+          if (!data) {
+            return;  // sensor_type out of range – drop silently
+          }
           data->_episode = ep.TryLock();
           cb(std::move(data));
         });
