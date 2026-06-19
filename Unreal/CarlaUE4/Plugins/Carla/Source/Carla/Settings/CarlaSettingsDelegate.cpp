@@ -94,10 +94,10 @@ void UCarlaSettingsDelegate::ApplyQualityLevelPostRestart()
       // iterate all directional lights, deactivate shadows
       SetAllLights(InWorld, CarlaSettings->LowLightFadeDistance, false, true);
       // Set all the roads the low quality materials
-      SetAllRoads(InWorld, CarlaSettings->LowRoadPieceMeshMaxDrawDistance, CarlaSettings->LowRoadMaterials);
+      SetAllRoads(InWorld, 0, CarlaSettings->LowRoadMaterials);
       // Set all actors with static meshes a max disntace configured in the
       // global settings for the low quality
-      SetAllActorsDrawDistance(InWorld, CarlaSettings->LowStaticMeshMaxDrawDistance);
+      SetAllActorsDrawDistance(InWorld, 0);
       // Disable all post process volumes
       SetPostProcessEffectsEnabled(InWorld, false);
       break;
@@ -181,9 +181,11 @@ void UCarlaSettingsDelegate::LaunchLowQualityCommands(UWorld *world) const
   GEngine->Exec(world, TEXT("r.DefaultFeature.AmbientOcclusionStaticFraction 0"));
   GEngine->Exec(world, TEXT("r.RHICmdBypass 0"));
   GEngine->Exec(world, TEXT("r.DefaultFeature.AntiAliasing 1"));
-  GEngine->Exec(world, TEXT("r.Streaming.PoolSize 2000"));
+  GEngine->Exec(world, TEXT("r.Streaming.PoolSize 6000"));
   GEngine->Exec(world, TEXT("r.HZBOcclusion 0"));
-  GEngine->Exec(world, TEXT("r.MinScreenRadiusForLights 0.01"));
+  GEngine->Exec(world, TEXT("r.ViewDistanceScale 10"));
+  GEngine->Exec(world, TEXT("r.StaticMeshLODDistanceScale 10"));
+  GEngine->Exec(world, TEXT("r.MinScreenRadiusForLights 0"));
   GEngine->Exec(world, TEXT("r.SeparateTranslucency 0"));
   GEngine->Exec(world, TEXT("r.FinishCurrentFrame 0"));
   GEngine->Exec(world, TEXT("r.MotionBlurQuality 0"));
@@ -378,8 +380,9 @@ void UCarlaSettingsDelegate::LaunchEpicQualityCommands(UWorld *world) const
   GEngine->Exec(world, TEXT("r.AmbientOcclusionLevels -1"));
   GEngine->Exec(world, TEXT("r.RHICmdBypass 1"));
   GEngine->Exec(world, TEXT("r.DefaultFeature.AntiAliasing 1"));
-  GEngine->Exec(world, TEXT("r.Streaming.PoolSize 2000"));
-  GEngine->Exec(world, TEXT("r.MinScreenRadiusForLights 0.03"));
+  GEngine->Exec(world, TEXT("r.Streaming.PoolSize 6000"));
+  GEngine->Exec(world, TEXT("r.HZBOcclusion 0"));
+  GEngine->Exec(world, TEXT("r.MinScreenRadiusForLights 0"));
   GEngine->Exec(world, TEXT("r.SeparateTranslucency 1"));
   GEngine->Exec(world, TEXT("r.PostProcessAAQuality 4"));
   GEngine->Exec(world, TEXT("r.BloomQuality 5"));
@@ -396,10 +399,10 @@ void UCarlaSettingsDelegate::LaunchEpicQualityCommands(UWorld *world) const
   // GEngine->Exec(world,TEXT("r.StencilForLODDither 0")); //readonly
   GEngine->Exec(world, TEXT("r.EarlyZPass 3"));
   GEngine->Exec(world, TEXT("r.EarlyZPassMovable 1"));
-  GEngine->Exec(world, TEXT("Foliage.DitheredLOD 1"));
+  GEngine->Exec(world, TEXT("Foliage.DitheredLOD 0"));
   GEngine->Exec(world, TEXT("sg.PostProcessQuality 3"));
-  GEngine->Exec(world, TEXT("r.ViewDistanceScale 1")); // --> too extreme (far
-                                                       // clip too short)
+  GEngine->Exec(world, TEXT("r.ViewDistanceScale 10"));
+  GEngine->Exec(world, TEXT("r.StaticMeshLODDistanceScale 10"));
   GEngine->Exec(world, TEXT("sg.ShadowQuality 3"));
   GEngine->Exec(world, TEXT("sg.TextureQuality 3"));
   GEngine->Exec(world, TEXT("sg.EffectsQuality 3"));
