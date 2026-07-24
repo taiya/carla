@@ -707,6 +707,7 @@ void ASceneCaptureSensor::CaptureSceneExtended()
   CheckGBufferStream<EGBufferTextureID::SSAO>(CameraGBuffers.SSAO, GBuffer);
   CheckGBufferStream<EGBufferTextureID::CustomDepth>(CameraGBuffers.CustomDepth, GBuffer);
   CheckGBufferStream<EGBufferTextureID::CustomStencil>(CameraGBuffers.CustomStencil, GBuffer);
+  CheckGBufferStream<EGBufferTextureID::SceneFlow>(CameraGBuffers.SceneFlow, GBuffer);
 
   if (GBufferPtr->DesiredTexturesMask == 0)
   {

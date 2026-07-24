@@ -11,7 +11,7 @@
 
 #include <exception>
 
-constexpr size_t GBufferTextureCount = 13;
+constexpr size_t GBufferTextureCount = 14;
 
 namespace carla {
 namespace client {
@@ -100,9 +100,10 @@ namespace client {
   void ServerSideSensor::ListenToGBuffer(uint32_t GBufferId, CallbackFunctionType callback) {
     log_debug(GetDisplayId(), ": subscribing to gbuffer stream");
     RELEASE_ASSERT(GBufferId < GBufferTextureCount);
-    if (GetActorDescription().description.id != "sensor.camera.rgb")
+    const auto &SensorTypeId = GetActorDescription().description.id;
+    if (SensorTypeId != "sensor.camera.rgb" && SensorTypeId != "sensor.camera.depth")
     {
-      log_warning("GBuffer methods are not supported on non-RGB sensors (sensor.camera.rgb).");
+      log_warning("GBuffer methods are only supported on scene-capture cameras (rgb, depth).");
       return;
     }
     GetEpisode().Lock()->SubscribeToGBuffer(*this, GBufferId, std::move(callback));
@@ -113,9 +114,10 @@ namespace client {
   void ServerSideSensor::StopGBuffer(uint32_t GBufferId) {
     log_debug(GetDisplayId(), ": unsubscribing from gbuffer stream");
     RELEASE_ASSERT(GBufferId < GBufferTextureCount);
-    if (GetActorDescription().description.id != "sensor.camera.rgb")
+    const auto &StopSensorTypeId = GetActorDescription().description.id;
+    if (StopSensorTypeId != "sensor.camera.rgb" && StopSensorTypeId != "sensor.camera.depth")
     {
-      log_warning("GBuffer methods are not supported on non-RGB sensors (sensor.camera.rgb).");
+      log_warning("GBuffer methods are only supported on scene-capture cameras (rgb, depth).");
       return;
     }
     GetEpisode().Lock()->UnSubscribeFromGBuffer(*this, GBufferId);

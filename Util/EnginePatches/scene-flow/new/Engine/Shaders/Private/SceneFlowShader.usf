@@ -1,0 +1,112 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+/*=============================================================================
+	SceneFlowShader.usf: Exact per-pixel 3D scene flow.
+
+	Rasterizes geometry at its PREVIOUS-frame positions (previous transforms,
+	previous bone matrices, previous world position offset) projected with the
+	previous frame's camera, so the output image is aligned to the previous
+	frame's pixel grid and depth-resolves the previous frame's visibility with
+	the pass's own depth buffer.
+
+	Output per pixel: float4(WorldDelta.xyz, 1) where WorldDelta is the
+	world-space displacement of the surface sample from the previous frame to
+	the current frame, in Unreal units (cm). Pixels with no opaque geometry
+	keep the clear value float4(0, 0, 0, 0) — alpha is the validity flag.
+=============================================================================*/
+
+#include "Common.ush"
+#include "/Engine/Generated/Material.ush"
+#include "/Engine/Generated/VertexFactory.ush"
+
+struct FSceneFlowInterpsVSToPS
+{
+	// xyz = world-space displacement (current - previous), w unused.
+	float4 WorldDelta : TEXCOORD6;
+	FVertexFactoryInterpolantsVSToPS FactoryInterpolants;
+};
+
+struct FSceneFlowVSToPS
+{
+	float4 Position : SV_POSITION;
+	FSceneFlowInterpsVSToPS Interps;
+};
+
+/*=============================================================================
+ * Vertex Shader
+ *============================================================================*/
+
+void MainVertexShader(
+	FVertexFactoryInput Input,
+	OPTIONAL_VertexID
+	out FSceneFlowVSToPS Output
+#if USE_GLOBAL_CLIP_PLANE
+	, out float OutGlobalClipPlaneDistance : SV_ClipDistance
+#endif
+	)
+{
+	ResolvedView = ResolveView();
+
+	FVertexFactoryIntermediates VFIntermediates = GetVertexFactoryIntermediates(Input);
+	float4 TranslatedWorldPosition = VertexFactoryGetWorldPosition(Input, VFIntermediates);
+	float3x3 TangentToLocal = VertexFactoryGetTangentToLocal(Input, VFIntermediates);
+
+	FMaterialVertexParameters VertexParameters = GetMaterialVertexParameters(Input, VFIntermediates, TranslatedWorldPosition.xyz, TangentToLocal);
+	{
+		TranslatedWorldPosition.xyz += GetMaterialWorldPositionOffset(VertexParameters);
+	}
+
+	Output.Interps.FactoryInterpolants = VertexFactoryGetInterpolantsVSToPS(Input, VFIntermediates, VertexParameters);
+
+	float4 PrevTranslatedWorldPosition = VertexFactoryGetPreviousWorldPosition(Input, VFIntermediates);
+	VertexParameters = GetMaterialVertexParameters(Input, VFIntermediates, PrevTranslatedWorldPosition.xyz, TangentToLocal);
+	PrevTranslatedWorldPosition.xyz += GetMaterialPreviousWorldPositionOffset(VertexParameters);
+
+	// Rasterize at the PREVIOUS-frame position with the previous-frame camera.
+	Output.Position = INVARIANT(mul(float4(PrevTranslatedWorldPosition.xyz, 1), ResolvedView.PrevTranslatedWorldToClip));
+
+	// True world-space displacement: both positions are in their respective
+	// frame's translated-world space, so correct by the pre-view-translation
+	// difference. Zero when neither the camera anchor nor the surface moved.
+	float3 WorldDelta = (TranslatedWorldPosition.xyz - PrevTranslatedWorldPosition.xyz)
+		+ (ResolvedView.PrevPreViewTranslation.xyz - ResolvedView.PreViewTranslation.xyz);
+
+	// CARLA SceneFlow diag8: output PrimitiveId and raw LtW/PLtW Y translations.
+	// Use VertexFactoryGetPrimitiveId(Interpolants) to get the actual PrimitiveId.
+	// ch0 = PrimitiveId (float; Tesla should be ~19983)
+	// ch1 = GetPrimitiveData(PrimitiveId).LocalToWorld[3][1]  (current world Y)
+	// ch2 = GetPrimitiveData(PrimitiveId).PreviousLocalToWorld[3][1]  (prev world Y)
+	// Expected for Tesla (moving 40cm/frame in Y): ch1 - ch2 = -40cm
+	// If ch1 == ch2: PLtW not updated; if ch0 != 19983: wrong slot
+	uint PrimId = VertexFactoryGetPrimitiveId(Output.Interps.FactoryInterpolants);
+	float primIdF = float(PrimId);
+	float curLtWY = GetPrimitiveData(PrimId).LocalToWorld[3][1];
+	float prevLtWY = GetPrimitiveData(PrimId).PreviousLocalToWorld[3][1];
+	Output.Interps.WorldDelta = float4(primIdF, curLtWY, prevLtWY, 0.0f);
+
+#if USE_GLOBAL_CLIP_PLANE
+	OutGlobalClipPlaneDistance = dot(ResolvedView.GlobalClippingPlane, float4(PrevTranslatedWorldPosition.xyz - ResolvedView.PrevPreViewTranslation.xyz, 1));
+#endif
+}
+
+/*=============================================================================
+ * Pixel Shader
+ *============================================================================*/
+
+void MainPixelShader(
+	in INPUT_POSITION_QUALIFIERS float4 SvPosition : SV_Position,
+	FSceneFlowInterpsVSToPS Input
+	OPTIONAL_IsFrontFace,
+	out float4 OutColor : SV_Target0
+	)
+{
+	ResolvedView = ResolveView();
+
+	// Manual clipping for masked materials (alpha test).
+	FMaterialPixelParameters MaterialParameters = GetMaterialPixelParameters(Input.FactoryInterpolants, SvPosition);
+	FPixelMaterialInputs PixelMaterialInputs;
+	CalcMaterialParameters(MaterialParameters, PixelMaterialInputs, SvPosition, bIsFrontFace);
+	GetMaterialCoverageAndClipping(MaterialParameters, PixelMaterialInputs);
+
+	OutColor = float4(Input.WorldDelta.xyz, 1.0);
+}

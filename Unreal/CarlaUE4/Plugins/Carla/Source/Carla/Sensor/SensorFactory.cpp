@@ -154,6 +154,7 @@ FActorSpawnResult ASensorFactory::SpawnActor(
        SceneCaptureSensor->CameraGBuffers.SSAO.SetDataStream(GameInstance->GetServer().OpenStream());
        SceneCaptureSensor->CameraGBuffers.CustomDepth.SetDataStream(GameInstance->GetServer().OpenStream());
        SceneCaptureSensor->CameraGBuffers.CustomStencil.SetDataStream(GameInstance->GetServer().OpenStream());
+       SceneCaptureSensor->CameraGBuffers.SceneFlow.SetDataStream(GameInstance->GetServer().OpenStream());
      }
   }
   UGameplayStatics::FinishSpawningActor(Sensor, Transform);

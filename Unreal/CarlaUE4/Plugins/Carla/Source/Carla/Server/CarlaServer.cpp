@@ -3045,6 +3045,11 @@ BIND_SYNC(is_sensor_enabled_for_ros) << [this](carla::streaming::detail::stream_
           const auto& Token = Sensor->CameraGBuffers.CustomStencil.GetToken();
           return std::vector<unsigned char>(std::begin(Token.data), std::end(Token.data));
       }
+      case 13:
+      {
+          const auto& Token = Sensor->CameraGBuffers.SceneFlow.GetToken();
+          return std::vector<unsigned char>(std::begin(Token.data), std::end(Token.data));
+      }
       default:
         UE_LOG(LogCarla, Error, TEXT("Requested invalid GBuffer ID %u"), GBufferId);
         return {};

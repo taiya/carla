@@ -66,7 +66,7 @@ struct FCameraGBufferUint8
   template <typename SensorT>
   FAsyncDataStream GetDataStream(const SensorT &Self)
   {
-    return Stream.MakeAsyncDataStream(Self, Self.GetEpisode().GetElapsedGameTime());
+    return Stream.MakeAsyncDataStream(*this, Self.GetEpisode().GetElapsedGameTime());
   }
 
   mutable bool bIsUsed = false;
@@ -108,7 +108,7 @@ struct FCameraGBufferFloat
   template <typename SensorT>
   FAsyncDataStream GetDataStream(const SensorT &Self)
   {
-    return Stream.MakeAsyncDataStream(Self, Self.GetEpisode().GetElapsedGameTime());
+    return Stream.MakeAsyncDataStream(*this, Self.GetEpisode().GetElapsedGameTime());
   }
 
   mutable bool bIsUsed = false;
@@ -450,6 +450,7 @@ public:
     FCameraGBufferUint8 SSAO;
     FCameraGBufferUint8 CustomDepth;
     FCameraGBufferUint8 CustomStencil;
+    FCameraGBufferFloat SceneFlow;
   } CameraGBuffers;
 
 protected:
@@ -533,8 +534,14 @@ private:
         auto Format = GBufferData.Readbacks[(size_t)TextureID]->GetFormat();
         ViewSize = GBufferData.ViewRect.Size();
         Pixels.AddUninitialized(ViewSize.X * ViewSize.Y);
-        FReadSurfaceDataFlags Flags = {};
-        Flags.SetLinearToGamma(true);
+        // For float GBuffer streams (e.g. SceneFlow with PF_A32B32G32R32F) use
+        // RCM_MinMax so ConvertRawR32G32B32A32DataToFLinearColor copies the raw
+        // float32 values directly instead of min-max normalising them — which
+        // would destroy the absolute world-space displacement magnitudes needed
+        // to decode scene flow.  For uint8 GBuffers the mode has no effect.
+        static constexpr bool bIsFloat = std::is_same<std::remove_reference_t<CameraGBufferT>, FCameraGBufferFloat>::value;
+        FReadSurfaceDataFlags Flags(bIsFloat ? RCM_MinMax : RCM_UNorm);
+        Flags.SetLinearToGamma(!bIsFloat);
         ImageUtil::DecodePixelsByFormat(
           PixelData,
           SourcePitch,
@@ -622,6 +629,9 @@ protected:
         break;
       case EGBufferTextureID::CustomStencil:
         SendGBuffer(Self, C.CustomStencil, GBufferData, ID);
+        break;
+      case EGBufferTextureID::SceneFlow:
+        SendGBuffer(Self, C.SceneFlow, GBufferData, ID);
         break;
       default:
           abort();

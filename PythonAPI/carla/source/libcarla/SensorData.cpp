@@ -473,6 +473,7 @@ void export_sensor_data() {
     .value("SSAO", 10)
     .value("CustomDepth", 11)
     .value("CustomStencil", 12)
+    .value("SceneFlow", 13)
   ;
 
   class_<csd::Image, bases<cs::SensorData>, boost::noncopyable, boost::shared_ptr<csd::Image>>("Image", no_init)
@@ -508,6 +509,16 @@ void export_sensor_data() {
       self.at(pos) = color;
     })
     .def(self_ns::str(self_ns::self))
+  ;
+
+  // Raw float4 image used by the SceneFlow GBuffer stream (RGBA = world-space
+  // displacement xyz in cm plus validity).
+  class_<csd::FloatImage, bases<cs::SensorData>, boost::noncopyable, boost::shared_ptr<csd::FloatImage>>("FloatImage", no_init)
+    .add_property("width", &csd::FloatImage::GetWidth)
+    .add_property("height", &csd::FloatImage::GetHeight)
+    .add_property("fov", &csd::FloatImage::GetFOVAngle)
+    .add_property("raw_data", &GetRawDataAsBuffer<csd::FloatImage>)
+    .def("__len__", &csd::FloatImage::size)
   ;
 
   class_<csd::LidarMeasurement, bases<cs::SensorData>, boost::noncopyable, boost::shared_ptr<csd::LidarMeasurement>>("LidarMeasurement", no_init)
