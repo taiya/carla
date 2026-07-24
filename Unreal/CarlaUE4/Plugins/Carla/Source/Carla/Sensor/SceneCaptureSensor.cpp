@@ -740,10 +740,30 @@ void ASceneCaptureSensor::CaptureSceneExtended()
 #undef CARLA_GBUFFER_DISABLE_TAA
 #endif
 
-  AsyncTask(ENamedThreads::AnyHiPriThreadNormalTask, [this, GBuffer = MoveTemp(GBufferPtr)]() mutable
-  {
-    SendGBufferTextures(*GBuffer);
-  });
+  ENQUEUE_RENDER_COMMAND(DispatchGBufferSend)(
+    [this, GBuffer = MoveTemp(GBufferPtr)](FRHICommandListImmediate& RHICmdList) mutable
+    {
+      // CaptureSceneWithGBuffer enqueues the readback copies. Dispatch the
+      // CPU readback only after those render commands have executed. Starting
+      // it immediately from the game thread races the render thread and can
+      // leave one GBuffer stream waiting forever.
+      //
+      // Vulkan does not always refresh GPU-fence state until the RHI command
+      // list is flushed. Force the same render-query synchronisation used by
+      // the regular camera readback before handing the request to the worker
+      // that waits for the GPU copies.
+      FRenderQueryRHIRef Query = RHICreateRenderQuery(RQT_AbsoluteTime);
+      RHICmdList.EndRenderQuery(Query);
+      RHICmdList.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
+      uint64 QueryResult = 0;
+      RHICmdList.GetRenderQueryResult(Query, QueryResult, true);
+
+      AsyncTask(ENamedThreads::AnyHiPriThreadNormalTask,
+        [this, GBuffer = MoveTemp(GBuffer)]() mutable
+        {
+          SendGBufferTextures(*GBuffer);
+        });
+    });
 }
 
 void ASceneCaptureSensor::SendGBufferTextures(FGBufferRequest& GBuffer)

@@ -203,6 +203,11 @@ namespace detail {
 
     uint64_t Tick(time_duration timeout);
 
+    uint64_t BeginCaptureFrame(const std::vector<ActorId> &actor_ids);
+    void RenderCaptureBatch(uint64_t token, const std::vector<ActorId> &actor_ids);
+    void EndCaptureFrame(uint64_t token);
+    void AbortCaptureFrame(uint64_t token);
+
     /// @}
     // =========================================================================
     /// @name Access to global objects in the episode

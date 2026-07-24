@@ -167,6 +167,22 @@ namespace client {
     return _episode.Lock()->Tick(local_timeout);
   }
 
+  uint64_t World::BeginCaptureFrame(const std::vector<ActorId> &actor_ids) {
+    return _episode.Lock()->BeginCaptureFrame(actor_ids);
+  }
+
+  void World::RenderCaptureBatch(uint64_t token, const std::vector<ActorId> &actor_ids) {
+    _episode.Lock()->RenderCaptureBatch(token, actor_ids);
+  }
+
+  void World::EndCaptureFrame(uint64_t token) {
+    _episode.Lock()->EndCaptureFrame(token);
+  }
+
+  void World::AbortCaptureFrame(uint64_t token) {
+    _episode.Lock()->AbortCaptureFrame(token);
+  }
+
   void World::SetPedestriansCrossFactor(float percentage) {
     _episode.Lock()->SetPedestriansCrossFactor(percentage);
   }

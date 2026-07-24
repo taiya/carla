@@ -14,6 +14,12 @@
 
 #include "Engine/CollisionProfile.h"
 
+namespace {
+
+bool GCaptureBatchActive = false;
+
+} // namespace
+
 ASensor::ASensor(const FObjectInitializer &ObjectInitializer)
   : Super(ObjectInitializer)
 {
@@ -145,4 +151,14 @@ void ASensor::PostPhysTickInternal(UWorld *World, ELevelTick TickType, float Del
     PostPhysTick(World, TickType, DeltaSeconds);
     ReadyToTick = false;
   }
+}
+
+void ASensor::SetCaptureBatchActive(const bool Active)
+{
+  GCaptureBatchActive = Active;
+}
+
+bool ASensor::IsCaptureBatchActive()
+{
+  return GCaptureBatchActive;
 }

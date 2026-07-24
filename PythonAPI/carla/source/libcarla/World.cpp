@@ -71,6 +71,34 @@ static auto Tick(carla::client::World &world, double seconds) {
   return world.Tick(TimeDurationFromSeconds(seconds));
 }
 
+static std::vector<carla::ActorId> ActorIdsFromPython(const boost::python::object &actor_ids) {
+  return {
+      boost::python::stl_input_iterator<carla::ActorId>(actor_ids),
+      boost::python::stl_input_iterator<carla::ActorId>()};
+}
+
+static auto BeginCaptureFrame(carla::client::World &world, const boost::python::object &actor_ids) {
+  auto ids = ActorIdsFromPython(actor_ids);
+  carla::PythonUtil::ReleaseGIL unlock;
+  return world.BeginCaptureFrame(ids);
+}
+
+static void RenderCaptureBatch(carla::client::World &world, uint64_t token, const boost::python::object &actor_ids) {
+  auto ids = ActorIdsFromPython(actor_ids);
+  carla::PythonUtil::ReleaseGIL unlock;
+  world.RenderCaptureBatch(token, ids);
+}
+
+static void EndCaptureFrame(carla::client::World &world, uint64_t token) {
+  carla::PythonUtil::ReleaseGIL unlock;
+  world.EndCaptureFrame(token);
+}
+
+static void AbortCaptureFrame(carla::client::World &world, uint64_t token) {
+  carla::PythonUtil::ReleaseGIL unlock;
+  world.AbortCaptureFrame(token);
+}
+
 static auto ApplySettings(carla::client::World &world, carla::rpc::EpisodeSettings settings, double seconds) {
   carla::PythonUtil::ReleaseGIL unlock;
   return world.ApplySettings(settings, TimeDurationFromSeconds(seconds));
@@ -333,6 +361,10 @@ void export_world() {
     .def("on_tick", &OnTick, (arg("callback")))
     .def("remove_on_tick", &cc::World::RemoveOnTick, (arg("callback_id")))
     .def("tick", &Tick, (arg("seconds")=0.0))
+    .def("begin_capture_frame", &BeginCaptureFrame, (arg("actor_ids")))
+    .def("render_capture_batch", &RenderCaptureBatch, (arg("token"), arg("actor_ids")))
+    .def("end_capture_frame", &EndCaptureFrame, (arg("token")))
+    .def("abort_capture_frame", &AbortCaptureFrame, (arg("token")))
     .def("set_pedestrians_cross_factor", CALL_WITHOUT_GIL_1(cc::World, SetPedestriansCrossFactor, float), (arg("percentage")))
     .def("set_pedestrians_seed", CALL_WITHOUT_GIL_1(cc::World, SetPedestriansSeed, unsigned int), (arg("seed")))
     .def("get_traffic_sign", CONST_CALL_WITHOUT_GIL_1(cc::World, GetTrafficSign, cc::Landmark), arg("landmark"))

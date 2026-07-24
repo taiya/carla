@@ -435,6 +435,7 @@ public:
   {
     return bEnableGBuffers;
   }
+
   struct
   {
     FCameraGBufferUint8 SceneColor;
@@ -520,8 +521,16 @@ private:
         FLinearColor>::type;
       FIntPoint ViewSize;
       TArray<PixelType> Pixels;
+      if (TextureID == EGBufferTextureID::SceneFlow)
+      {
+        UE_LOG(LogCarla, Warning, TEXT("SceneFlow readback start sensor=%s"), *Self.GetName());
+      }
       if (GBufferData.WaitForTextureTransfer(TextureID))
       {
+        if (TextureID == EGBufferTextureID::SceneFlow)
+        {
+          UE_LOG(LogCarla, Warning, TEXT("SceneFlow readback ready sensor=%s"), *Self.GetName());
+        }
         TRACE_CPUPROFILER_EVENT_SCOPE_STR("GBuffer Decode");
         void* PixelData;
         int32 SourcePitch;
@@ -554,6 +563,10 @@ private:
       }
       else
       {
+        if (TextureID == EGBufferTextureID::SceneFlow)
+        {
+          UE_LOG(LogCarla, Warning, TEXT("SceneFlow readback discarded sensor=%s"), *Self.GetName());
+        }
         ViewSize = GBufferData.ViewRect.Size();
         Pixels.SetNum(ViewSize.X * ViewSize.Y);
         for (auto& Pixel : Pixels)

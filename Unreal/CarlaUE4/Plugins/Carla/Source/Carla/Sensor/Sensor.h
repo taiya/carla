@@ -75,6 +75,25 @@ public:
 
   void PostPhysTickInternal(UWorld *World, ELevelTick TickType, float DeltaSeconds);
 
+  // Render-batch transactions suppress the normal per-tick camera readback.
+  // The server then invokes the sensor's PostPhysTick explicitly for one
+  // bounded batch while the simulation state remains frozen at that frame.
+  static void SetCaptureBatchActive(bool Active);
+  static bool IsCaptureBatchActive();
+  void SetCaptureBatchPass(bool Active)
+  {
+    bCaptureBatchPass = Active;
+  }
+  bool IsCaptureBatchPass() const
+  {
+    return bCaptureBatchPass;
+  }
+
+  void CaptureBatchNow(UWorld *World, ELevelTick TickType, float DeltaSeconds)
+  {
+    PostPhysTick(World, TickType, DeltaSeconds);
+  }
+
   UFUNCTION(BlueprintCallable)
   URandomEngine *GetRandomEngine()
   {
@@ -135,6 +154,8 @@ protected:
 private:
 
   FDataStream Stream;
+
+  bool bCaptureBatchPass = false;
 
   FDelegateHandle OnPostTickDelegate;
 

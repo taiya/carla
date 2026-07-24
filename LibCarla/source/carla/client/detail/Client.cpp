@@ -781,6 +781,22 @@ namespace detail {
     return _pimpl->CallAndWait<uint64_t>("tick_cue");
   }
 
+  uint64_t Client::BeginCaptureFrame(const std::vector<ActorId> &actor_ids) {
+    return _pimpl->CallAndWait<uint64_t>("begin_capture_frame", actor_ids);
+  }
+
+  void Client::RenderCaptureBatch(uint64_t token, const std::vector<ActorId> &actor_ids) {
+    _pimpl->CallAndWait<void>("render_capture_batch", token, actor_ids);
+  }
+
+  void Client::EndCaptureFrame(uint64_t token) {
+    _pimpl->CallAndWait<void>("end_capture_frame", token);
+  }
+
+  void Client::AbortCaptureFrame(uint64_t token) {
+    _pimpl->CallAndWait<void>("abort_capture_frame", token);
+  }
+
   std::vector<rpc::LightState> Client::QueryLightsStateToServer() const {
     using return_t = std::vector<rpc::LightState>;
     return _pimpl->CallAndWait<return_t>("query_lights_state", _pimpl->endpoint);

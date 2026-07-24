@@ -241,6 +241,22 @@ EpisodeProxy Simulator::GetCurrentEpisode() {
     return frame;
   }
 
+  uint64_t Simulator::BeginCaptureFrame(const std::vector<ActorId> &actor_ids) {
+    return _client.BeginCaptureFrame(actor_ids);
+  }
+
+  void Simulator::RenderCaptureBatch(uint64_t token, const std::vector<ActorId> &actor_ids) {
+    _client.RenderCaptureBatch(token, actor_ids);
+  }
+
+  void Simulator::EndCaptureFrame(uint64_t token) {
+    _client.EndCaptureFrame(token);
+  }
+
+  void Simulator::AbortCaptureFrame(uint64_t token) {
+    _client.AbortCaptureFrame(token);
+  }
+
   // ===========================================================================
   // -- Access to global objects in the episode --------------------------------
   // ===========================================================================

@@ -148,6 +148,11 @@ namespace client {
     /// @return The id of the frame that this call started.
     uint64_t Tick(time_duration timeout);
 
+    uint64_t BeginCaptureFrame(const std::vector<ActorId> &actor_ids);
+    void RenderCaptureBatch(uint64_t token, const std::vector<ActorId> &actor_ids);
+    void EndCaptureFrame(uint64_t token);
+    void AbortCaptureFrame(uint64_t token);
+
     /// set the probability that an agent could cross the roads in its path following
     /// percentage of 0.0f means no pedestrian can cross roads
     /// percentage of 0.5f means 50% of all pedestrians can cross roads

@@ -24,6 +24,7 @@
 #include "Carla/Vehicle/CarlaWheeledVehicle.h"
 #include "Carla/Sensor/CustomV2XSensor.h"
 #include "Carla/Sensor/SceneCaptureSensor.h"
+#include "Runtime/RenderCore/Public/RenderingThread.h"
 #include "Carla/Walker/WalkerController.h"
 #include "Carla/Walker/WalkerBase.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -86,6 +87,7 @@
 #include <atomic>
 #include <map>
 #include <tuple>
+#include <algorithm>
 
 template <typename T>
 using R = carla::rpc::Response<T>;
@@ -137,6 +139,12 @@ public:
   UCarlaEpisode *Episode = nullptr;
 
   std::atomic_size_t TickCuesReceived { 0u };
+
+  uint64_t CaptureBatchTokenCounter = 0u;
+  uint64_t ActiveCaptureBatchToken = 0u;
+  std::vector<carla::rpc::ActorId> CaptureBatchExpected;
+  std::vector<carla::rpc::ActorId> CaptureBatchCaptured;
+  std::vector<ASceneCaptureSensor*> CaptureBatchSensors;
 
 private:
 
@@ -282,6 +290,136 @@ void FCarlaServer::FPimpl::BindActions()
     auto Current = FCarlaEngine::GetFrameCounter();
     (void)TickCuesReceived.fetch_add(1, std::memory_order_release);
     return Current + 1;
+  };
+
+  BIND_SYNC(begin_capture_frame) << [this](std::vector<cr::ActorId> ActorIds) -> R<uint64_t>
+  {
+    REQUIRE_CARLA_EPISODE();
+    if (ActiveCaptureBatchToken != 0u)
+    {
+      RESPOND_ERROR("capture frame is already active");
+    }
+    if (ActorIds.empty())
+    {
+      RESPOND_ERROR("capture frame requires at least one sensor");
+    }
+
+    std::vector<ASceneCaptureSensor*> Sensors;
+    Sensors.reserve(ActorIds.size());
+    for (const auto ActorId : ActorIds)
+    {
+      if (std::count(ActorIds.begin(), ActorIds.end(), ActorId) != 1)
+      {
+        RESPOND_ERROR("capture frame sensor ids must be unique");
+      }
+      FCarlaActor* CarlaActor = Episode->FindCarlaActor(ActorId);
+      if (!CarlaActor)
+      {
+        RESPOND_ERROR("capture frame sensor actor not found");
+      }
+      auto* Sensor = Cast<ASceneCaptureSensor>(CarlaActor->GetActor());
+      if (!Sensor)
+      {
+        RESPOND_ERROR("capture frame actor is not a scene capture sensor");
+      }
+      Sensors.push_back(Sensor);
+    }
+
+    CaptureBatchExpected = ActorIds;
+    CaptureBatchCaptured.clear();
+    CaptureBatchSensors = std::move(Sensors);
+    ActiveCaptureBatchToken = ++CaptureBatchTokenCounter;
+    ASensor::SetCaptureBatchActive(true);
+    return ActiveCaptureBatchToken;
+  };
+
+  BIND_SYNC(render_capture_batch) << [this](uint64_t Token, std::vector<cr::ActorId> ActorIds) -> R<void>
+  {
+    REQUIRE_CARLA_EPISODE();
+    if (Token == 0u || Token != ActiveCaptureBatchToken)
+    {
+      RESPOND_ERROR("stale or invalid capture frame token");
+    }
+    if (ActorIds.empty())
+    {
+      RESPOND_ERROR("capture batch requires at least one sensor");
+    }
+    std::vector<ASceneCaptureSensor*> BatchSensors;
+    BatchSensors.reserve(ActorIds.size());
+    for (const auto ActorId : ActorIds)
+    {
+      if (std::count(ActorIds.begin(), ActorIds.end(), ActorId) != 1 ||
+          std::find(CaptureBatchExpected.begin(), CaptureBatchExpected.end(), ActorId) == CaptureBatchExpected.end() ||
+          std::find(CaptureBatchCaptured.begin(), CaptureBatchCaptured.end(), ActorId) != CaptureBatchCaptured.end())
+      {
+        RESPOND_ERROR("capture batch contains an unknown, duplicate, or already captured sensor");
+      }
+      const auto Index = static_cast<size_t>(std::distance(
+          CaptureBatchExpected.begin(),
+          std::find(CaptureBatchExpected.begin(), CaptureBatchExpected.end(), ActorId)));
+      auto* Sensor = CaptureBatchSensors[Index];
+      Sensor->SetCaptureBatchPass(true);
+      BatchSensors.push_back(Sensor);
+    }
+    for (auto* Sensor : BatchSensors)
+    {
+      Sensor->CaptureBatchNow(Episode->GetWorld(), LEVELTICK_All, 0.0f);
+    }
+
+    // The client drains every stream for this batch before submitting the
+    // next one. Do not flush the render thread here: GBuffer readback/send
+    // work is asynchronous and a synchronous flush on the RPC/game thread
+    // can deadlock or crash the UE4 renderer.
+    for (auto* Sensor : BatchSensors)
+    {
+      Sensor->SetCaptureBatchPass(false);
+    }
+    CaptureBatchCaptured.insert(CaptureBatchCaptured.end(), ActorIds.begin(), ActorIds.end());
+    return R<void>::Success();
+  };
+
+  BIND_SYNC(end_capture_frame) << [this](uint64_t Token) -> R<void>
+  {
+    REQUIRE_CARLA_EPISODE();
+    if (Token == 0u || Token != ActiveCaptureBatchToken)
+    {
+      RESPOND_ERROR("stale or invalid capture frame token");
+    }
+    if (CaptureBatchCaptured.size() != CaptureBatchExpected.size())
+    {
+      RESPOND_ERROR("capture frame ended before all sensors were rendered");
+    }
+    ASensor::SetCaptureBatchActive(false);
+    FlushRenderingCommands();
+    for (auto* Sensor : CaptureBatchSensors)
+    {
+      Sensor->SetCaptureBatchPass(false);
+    }
+    CaptureBatchExpected.clear();
+    CaptureBatchCaptured.clear();
+    CaptureBatchSensors.clear();
+    ActiveCaptureBatchToken = 0u;
+    return R<void>::Success();
+  };
+
+  BIND_SYNC(abort_capture_frame) << [this](uint64_t Token) -> R<void>
+  {
+    REQUIRE_CARLA_EPISODE();
+    if (Token == 0u || Token != ActiveCaptureBatchToken)
+    {
+      RESPOND_ERROR("stale or invalid capture frame token");
+    }
+    ASensor::SetCaptureBatchActive(false);
+    FlushRenderingCommands();
+    for (auto* Sensor : CaptureBatchSensors)
+    {
+      Sensor->SetCaptureBatchPass(false);
+    }
+    CaptureBatchExpected.clear();
+    CaptureBatchCaptured.clear();
+    CaptureBatchSensors.clear();
+    ActiveCaptureBatchToken = 0u;
+    return R<void>::Success();
   };
 
   // ~~ Load new episode ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

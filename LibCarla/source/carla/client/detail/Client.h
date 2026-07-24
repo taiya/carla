@@ -490,6 +490,11 @@ namespace detail {
 
     uint64_t SendTickCue();
 
+    uint64_t BeginCaptureFrame(const std::vector<ActorId> &actor_ids);
+    void RenderCaptureBatch(uint64_t token, const std::vector<ActorId> &actor_ids);
+    void EndCaptureFrame(uint64_t token);
+    void AbortCaptureFrame(uint64_t token);
+
     std::vector<rpc::LightState> QueryLightsStateToServer() const;
 
     void UpdateServerLightsState(

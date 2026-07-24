@@ -101,6 +101,14 @@ void FPixelReader::SendPixelsInRenderThread(TSensor &Sensor, bool use16BitFormat
     return;
   }
 
+  // During a capture transaction the simulation tick only advances the
+  // canonical scene state. Camera readback is explicitly scheduled by the
+  // server in bounded batches after that tick.
+  if (Sensor.IsCaptureBatchActive() && !Sensor.IsCaptureBatchPass())
+  {
+    return;
+  }
+
   /// Blocks until the render thread has finished all it's tasks.
   Sensor.EnqueueRenderSceneImmediate();
 
