@@ -24,6 +24,12 @@ class UDrawFrustumComponent;
 class UStaticMeshComponent;
 class UTextureRenderTarget2D;
 
+namespace carla {
+namespace rpc {
+  class CameraPostprocessSettings;
+}
+}
+
 
 
 struct FCameraGBufferUint8
@@ -376,6 +382,12 @@ public:
 
   UFUNCTION(BlueprintCallable)
   float GetChromAberrOffset() const;
+
+  carla::rpc::CameraPostprocessSettings GetCameraPostprocessSettings() const;
+
+  void ApplyCameraPostprocessSettings(const carla::rpc::CameraPostprocessSettings &Settings);
+
+  void CopyCameraPostprocessSettingsFrom(const ASceneCaptureSensor &Source);
 
   /// Use for debugging purposes only.
   UFUNCTION(BlueprintCallable)

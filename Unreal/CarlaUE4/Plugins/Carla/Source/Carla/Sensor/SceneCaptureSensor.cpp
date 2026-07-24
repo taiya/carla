@@ -9,6 +9,10 @@
 #include "Carla/Game/CarlaStatics.h"
 #include "Actor/ActorBlueprintFunctionLibrary.h"
 
+#include <compiler/disable-ue4-macros.h>
+#include <carla/rpc/CameraPostprocessSettings.h>
+#include <compiler/enable-ue4-macros.h>
+
 #include <mutex>
 #include <atomic>
 #include <thread>
@@ -445,6 +449,200 @@ float ASceneCaptureSensor::GetChromAberrOffset() const
 {
   check(CaptureComponent2D != nullptr);
   return CaptureComponent2D->PostProcessSettings.ChromaticAberrationStartOffset;
+}
+
+carla::rpc::CameraPostprocessSettings ASceneCaptureSensor::GetCameraPostprocessSettings() const
+{
+  check(CaptureComponent2D != nullptr);
+
+  const auto &PostProcessSettings = CaptureComponent2D->PostProcessSettings;
+  carla::rpc::CameraPostprocessSettings Settings;
+  Settings.enable_postprocess_effects = bEnablePostProcessingEffects;
+  Settings.enable_vignette = bEnableVignette;
+  Settings.target_gamma = TargetGamma;
+
+  switch (PostProcessSettings.AutoExposureMethod)
+  {
+    case EAutoExposureMethod::AEM_Manual:
+      Settings.exposure_mode = "manual";
+      break;
+    case EAutoExposureMethod::AEM_Basic:
+      Settings.exposure_mode = "basic";
+      break;
+    case EAutoExposureMethod::AEM_Histogram:
+    default:
+      Settings.exposure_mode = "histogram";
+      break;
+  }
+  Settings.exposure_compensation = PostProcessSettings.AutoExposureBias;
+  Settings.shutter_speed = PostProcessSettings.CameraShutterSpeed;
+  Settings.iso = PostProcessSettings.CameraISO;
+  Settings.fstop = PostProcessSettings.DepthOfFieldFstop;
+  Settings.min_fstop = PostProcessSettings.DepthOfFieldMinFstop;
+  Settings.blade_count = PostProcessSettings.DepthOfFieldBladeCount;
+  Settings.exposure_min_bright = PostProcessSettings.AutoExposureMinBrightness;
+  Settings.exposure_max_bright = PostProcessSettings.AutoExposureMaxBrightness;
+  Settings.exposure_speed_up = PostProcessSettings.AutoExposureSpeedUp;
+  Settings.exposure_speed_down = PostProcessSettings.AutoExposureSpeedDown;
+  Settings.calibration_constant = PostProcessSettings.AutoExposureCalibrationConstant_DEPRECATED;
+  Settings.histogram_log_min = PostProcessSettings.HistogramLogMin;
+  Settings.histogram_log_max = PostProcessSettings.HistogramLogMax;
+
+  Settings.focal_distance = PostProcessSettings.DepthOfFieldFocalDistance;
+  Settings.blur_amount = PostProcessSettings.DepthOfFieldDepthBlurAmount;
+  Settings.blur_radius = PostProcessSettings.DepthOfFieldDepthBlurRadius;
+  Settings.motion_blur_intensity = PostProcessSettings.MotionBlurAmount;
+  Settings.motion_blur_max_distortion = PostProcessSettings.MotionBlurMax;
+  Settings.motion_blur_min_object_screen_size = PostProcessSettings.MotionBlurPerObjectSize;
+
+  Settings.slope = PostProcessSettings.FilmSlope;
+  Settings.toe = PostProcessSettings.FilmToe;
+  Settings.shoulder = PostProcessSettings.FilmShoulder;
+  Settings.black_clip = PostProcessSettings.FilmBlackClip;
+  Settings.white_clip = PostProcessSettings.FilmWhiteClip;
+
+  Settings.temp = PostProcessSettings.WhiteTemp;
+  Settings.tint = PostProcessSettings.WhiteTint;
+  Settings.chromatic_aberration_intensity = PostProcessSettings.SceneFringeIntensity;
+  Settings.chromatic_aberration_offset = PostProcessSettings.ChromaticAberrationStartOffset;
+  Settings.bloom_method = static_cast<int32>(PostProcessSettings.BloomMethod);
+  Settings.bloom_intensity = PostProcessSettings.BloomIntensity;
+  Settings.bloom_threshold = PostProcessSettings.BloomThreshold;
+  Settings.lens_flare_intensity = PostProcessSettings.LensFlareIntensity;
+  return Settings;
+}
+
+void ASceneCaptureSensor::ApplyCameraPostprocessSettings(
+    const carla::rpc::CameraPostprocessSettings &Settings)
+{
+  check(CaptureComponent2D != nullptr);
+
+  bEnablePostProcessingEffects = Settings.enable_postprocess_effects;
+  bEnableVignette = Settings.enable_vignette;
+  TargetGamma = Settings.target_gamma;
+  if (CaptureRenderTarget != nullptr)
+  {
+    CaptureRenderTarget->TargetGamma = TargetGamma;
+  }
+
+  SceneCaptureSensor_local_ns::ConfigureShowFlags(
+      CaptureComponent2D->ShowFlags,
+      bEnablePostProcessingEffects);
+
+  auto &PostProcessSettings = CaptureComponent2D->PostProcessSettings;
+  if (Settings.exposure_mode == "manual")
+  {
+    PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+  }
+  else if (Settings.exposure_mode == "basic")
+  {
+    PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Basic;
+  }
+  else
+  {
+    PostProcessSettings.AutoExposureMethod = EAutoExposureMethod::AEM_Histogram;
+  }
+  PostProcessSettings.AutoExposureBias = Settings.exposure_compensation;
+  PostProcessSettings.CameraShutterSpeed = Settings.shutter_speed;
+  PostProcessSettings.CameraISO = Settings.iso;
+  PostProcessSettings.DepthOfFieldFstop = Settings.fstop;
+  PostProcessSettings.DepthOfFieldMinFstop = Settings.min_fstop;
+  PostProcessSettings.DepthOfFieldBladeCount = Settings.blade_count;
+  PostProcessSettings.AutoExposureMinBrightness = Settings.exposure_min_bright;
+  PostProcessSettings.AutoExposureMaxBrightness = Settings.exposure_max_bright;
+  PostProcessSettings.AutoExposureSpeedUp = Settings.exposure_speed_up;
+  PostProcessSettings.AutoExposureSpeedDown = Settings.exposure_speed_down;
+  PostProcessSettings.AutoExposureCalibrationConstant_DEPRECATED = Settings.calibration_constant;
+  PostProcessSettings.HistogramLogMin = Settings.histogram_log_min;
+  PostProcessSettings.HistogramLogMax = Settings.histogram_log_max;
+
+  PostProcessSettings.DepthOfFieldFocalDistance = Settings.focal_distance;
+  PostProcessSettings.DepthOfFieldDepthBlurAmount = Settings.blur_amount;
+  PostProcessSettings.DepthOfFieldDepthBlurRadius = Settings.blur_radius;
+  PostProcessSettings.MotionBlurAmount = Settings.motion_blur_intensity;
+  PostProcessSettings.MotionBlurMax = Settings.motion_blur_max_distortion;
+  PostProcessSettings.MotionBlurPerObjectSize = Settings.motion_blur_min_object_screen_size;
+
+  PostProcessSettings.FilmSlope = Settings.slope;
+  PostProcessSettings.FilmToe = Settings.toe;
+  PostProcessSettings.FilmShoulder = Settings.shoulder;
+  PostProcessSettings.FilmBlackClip = Settings.black_clip;
+  PostProcessSettings.FilmWhiteClip = Settings.white_clip;
+
+  PostProcessSettings.WhiteTemp = Settings.temp;
+  PostProcessSettings.WhiteTint = Settings.tint;
+  PostProcessSettings.SceneFringeIntensity = Settings.chromatic_aberration_intensity;
+  PostProcessSettings.ChromaticAberrationStartOffset = Settings.chromatic_aberration_offset;
+  PostProcessSettings.BloomMethod = static_cast<EBloomMethod>(Settings.bloom_method);
+  PostProcessSettings.BloomIntensity = Settings.bloom_intensity;
+  PostProcessSettings.BloomThreshold = Settings.bloom_threshold;
+  PostProcessSettings.LensFlareIntensity = Settings.lens_flare_intensity;
+
+  if (!bEnableVignette)
+  {
+    PostProcessSettings.bOverride_VignetteIntensity = true;
+    PostProcessSettings.VignetteIntensity = 0.0f;
+    CaptureComponent2D->ShowFlags.SetVignette(false);
+  }
+  else
+  {
+    CaptureComponent2D->ShowFlags.SetVignette(true);
+  }
+}
+
+void ASceneCaptureSensor::CopyCameraPostprocessSettingsFrom(
+    const ASceneCaptureSensor &Source)
+{
+  check(CaptureComponent2D != nullptr);
+  check(Source.CaptureComponent2D != nullptr);
+
+  bEnablePostProcessingEffects = Source.bEnablePostProcessingEffects;
+  bEnableVignette = Source.bEnableVignette;
+  TargetGamma = Source.TargetGamma;
+  if (CaptureRenderTarget != nullptr)
+  {
+    CaptureRenderTarget->TargetGamma = TargetGamma;
+  }
+
+  CaptureComponent2D->PostProcessSettings =
+      Source.CaptureComponent2D->PostProcessSettings;
+
+  // Auto exposure is stored in the scene capture view state, not in
+  // FPostProcessSettings. Use the reference camera's current exposure scale as
+  // a fixed exposure for copied cameras so cubemap faces do not adapt
+  // independently while the reference camera remains automatic over time.
+  FSceneViewStateInterface *SourceViewState =
+      const_cast<USceneCaptureComponent2D_CARLA *>(Source.CaptureComponent2D)->GetViewState(0);
+  if (SourceViewState != nullptr)
+  {
+    const float SourcePreExposure =
+        FMath::Max(SourceViewState->GetPreExposure(), KINDA_SMALL_NUMBER);
+    CaptureComponent2D->PostProcessSettings.bOverride_AutoExposureMethod = true;
+    CaptureComponent2D->PostProcessSettings.AutoExposureMethod =
+        EAutoExposureMethod::AEM_Manual;
+    CaptureComponent2D->PostProcessSettings.bOverride_AutoExposureBias = true;
+    CaptureComponent2D->PostProcessSettings.AutoExposureBias =
+        FMath::Log2(SourcePreExposure);
+    CaptureComponent2D->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure =
+        true;
+    CaptureComponent2D->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure =
+        false;
+  }
+
+  SceneCaptureSensor_local_ns::ConfigureShowFlags(
+      CaptureComponent2D->ShowFlags,
+      bEnablePostProcessingEffects);
+
+  if (!bEnableVignette)
+  {
+    CaptureComponent2D->PostProcessSettings.bOverride_VignetteIntensity = true;
+    CaptureComponent2D->PostProcessSettings.VignetteIntensity = 0.0f;
+    CaptureComponent2D->ShowFlags.SetVignette(false);
+  }
+  else
+  {
+    CaptureComponent2D->ShowFlags.SetVignette(true);
+  }
 }
 
 void ASceneCaptureSensor::EnqueueRenderSceneImmediate() {

@@ -7,6 +7,7 @@
 #pragma once
 
 #include "carla/client/Sensor.h"
+#include "carla/rpc/CameraPostprocessSettings.h"
 #include <bitset>
 
 namespace carla {
@@ -61,6 +62,15 @@ namespace client {
 
     /// Send data via this sensor
     void Send(std::string message);
+
+    /// Return runtime post-process settings for camera sensors.
+    rpc::CameraPostprocessSettings GetCameraPostprocessSettings();
+
+    /// Apply runtime post-process settings to camera sensors.
+    void SetCameraPostprocessSettings(const rpc::CameraPostprocessSettings &settings);
+
+    /// Copy runtime post-process settings from this camera sensor to another.
+    void CopyCameraPostprocessSettingsTo(ServerSideSensor &target_sensor);
 
     /// @copydoc Actor::Destroy()
     ///

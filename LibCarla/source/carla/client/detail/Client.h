@@ -14,6 +14,7 @@
 #include "carla/rpc/Actor.h"
 #include "carla/rpc/ActorDefinition.h"
 #include "carla/rpc/AttachmentType.h"
+#include "carla/rpc/CameraPostprocessSettings.h"
 #include "carla/rpc/Command.h"
 #include "carla/rpc/CommandResponse.h"
 #include "carla/rpc/EnvironmentObject.h"
@@ -291,6 +292,17 @@ namespace detail {
     void SetActorRenderHidden(
         rpc::ActorId actor,
         bool hidden);
+
+    rpc::CameraPostprocessSettings GetCameraPostprocessSettings(
+        rpc::ActorId actor);
+
+    void SetCameraPostprocessSettings(
+        rpc::ActorId actor,
+        const rpc::CameraPostprocessSettings &settings);
+
+    void CopyCameraPostprocessSettings(
+        rpc::ActorId source_actor,
+        rpc::ActorId target_actor);
 
     void SetActorAutopilot(
         rpc::ActorId vehicle,
