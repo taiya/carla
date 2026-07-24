@@ -88,6 +88,11 @@ docker.package.local:
 		-v $(CURDIR):/workspaces/carla \
 		-w /workspaces/carla \
 		$(LOCAL_TOOLCHAIN_IMAGE) bash -lc '\
+			python3 Util/EnginePatches/scene-flow/apply_patches.py \
+				--engine-root /workspaces/unreal-engine && \
+			python3 Util/EnginePatches/static-geometry-culling/apply_patches.py \
+				--engine-root /workspaces/unreal-engine && \
+			rm -rf Unreal/CarlaUE4/Intermediate/Build/Linux/*/UE4Editor/Development/CarlaUE4 && \
 			if [ "$(LOCAL_SKIP_UPDATE)" != "1" ]; then ./Update.sh; fi && \
 			make PythonAPI && \
 			make CarlaUE4Editor && \

@@ -8,6 +8,8 @@
 #include "Carla/Sensor/SceneCaptureSensor.h"
 #include "Carla/Game/CarlaStatics.h"
 #include "Actor/ActorBlueprintFunctionLibrary.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 #include <compiler/disable-ue4-macros.h>
 #include <carla/rpc/CameraPostprocessSettings.h>
@@ -18,6 +20,12 @@
 #include <thread>
 
 static auto SCENE_CAPTURE_COUNTER = 0u;
+
+static TAutoConsoleVariable<int32> CVarCarlaSceneCaptureDisableDistanceCulling(
+    TEXT("carla.SceneCapture.DisableDistanceCulling"),
+    0,
+    TEXT("If non-zero, disable distance and screen-size culling for CARLA scene captures."),
+    ECVF_Default);
 
 // =============================================================================
 // -- Local static methods -----------------------------------------------------
@@ -646,7 +654,15 @@ void ASceneCaptureSensor::CopyCameraPostprocessSettingsFrom(
 }
 
 void ASceneCaptureSensor::EnqueueRenderSceneImmediate() {
-  // 
+  // This maps to UE's established per-view distance-culling switch. The
+  // engine-side instancing path honors it for ISM and HISM clusters as well.
+  const bool bDisableDistanceCulling =
+      CVarCarlaSceneCaptureDisableDistanceCulling.GetValueOnGameThread() != 0 ||
+      FParse::Param(
+          FCommandLine::Get(),
+          TEXT("carla-scene-capture-disable-distance-culling"));
+  CaptureComponent2D->ShowFlags.SetDistanceCulledPrimitives(bDisableDistanceCulling);
+
   if( bEnableGBuffers )
   {
     TRACE_CPUPROFILER_EVENT_SCOPE(ASceneCaptureSensor::EnqueueRenderSceneImmediateGBuffers);
