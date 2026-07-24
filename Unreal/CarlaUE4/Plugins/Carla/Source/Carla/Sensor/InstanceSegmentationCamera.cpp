@@ -61,6 +61,15 @@ void AInstanceSegmentationCamera::AddTaggedComponentsToSceneCapture(USceneCaptur
 
   for (UObject* Object : TaggedComponents) {
     UPrimitiveComponent* Component = Cast<UPrimitiveComponent>(Object);
+    if (Component == nullptr) {
+      continue;
+    }
+
+    AActor* Owner = Component->GetOwner();
+    if (Owner != nullptr && Owner->IsHidden()) {
+      continue;
+    }
+
     SceneCapture.ShowOnlyComponents.Emplace(Component);
   }
 }
